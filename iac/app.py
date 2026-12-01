@@ -6,6 +6,7 @@ import aws_cdk as cdk
 
 from adjust_layer_directory import adjust_layer_directory
 from stack.iac_stack import IacStack
+from stack.reader_stack import ReaderStack
 
 _ALLOWED_STAGES = frozenset({"dev", "homolog", "prod", "ci", "test"})
 
@@ -35,9 +36,14 @@ def resolve_stage() -> str:
 
 print("Starting the CDK")
 
-print("Adjusting the layer directory")
-adjust_layer_directory()
-print("Finished adjusting the layer directory")
+# DEPLOY_TARGET=api    -> API (API Gateway + Lambdas), só na conta PRD
+# DEPLOY_TARGET=reader -> role de leitura de logs, em cada conta (DEV, HML, PRD)
+deploy_target = os.environ.get("DEPLOY_TARGET", "api")
+
+if deploy_target == "api":
+    print("Adjusting the layer directory")
+    adjust_layer_directory()
+    print("Finished adjusting the layer directory")
 
 
 app = cdk.App()
@@ -55,16 +61,24 @@ tags = {
     'owner': 'DevCommunity',
 }
 
-IacStack(
-    app,
-    stack_id=stack_name,
-    stack_name=stack_name,
-    stage=stage,
-    env=cdk.Environment(
-        account=aws_account_id,
-        region=aws_region
-        ),
-    tags=tags
-)
+environment = cdk.Environment(account=aws_account_id, region=aws_region)
+
+if deploy_target == "reader":
+    ReaderStack(
+        app,
+        stack_id=stack_name,
+        prod_account_id=os.environ["ACCOUNT_ID_PRD"],
+        env=environment,
+        tags=tags,
+    )
+else:
+    IacStack(
+        app,
+        stack_id=stack_name,
+        stack_name=stack_name,
+        stage=stage,
+        env=environment,
+        tags=tags,
+    )
 
 app.synth()

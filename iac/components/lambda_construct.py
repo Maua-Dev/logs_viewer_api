@@ -5,6 +5,7 @@ from aws_cdk import (
     aws_apigateway as apigw,
     Duration,
 )
+from aws_cdk import aws_iam as iam
 from constructs import Construct
 from aws_cdk.aws_apigateway import Resource, LambdaIntegration, CognitoUserPoolsAuthorizer
 
@@ -13,7 +14,6 @@ class LambdaConstruct(Construct):
 
     stage: str
     stack_name: str
-    functions_that_need_cloudwatch_logs_access: list[lambda_.Function]
     lambda_layer: lambda_.LayerVersion
 
     def create_lambda_function(
@@ -40,6 +40,7 @@ class LambdaConstruct(Construct):
             timeout=Duration.seconds(60),
             memory_size=512,
             tracing=lambda_.Tracing.ACTIVE,
+            role=self.lambda_role,
         )
 
     def add_method_to_resource(
@@ -72,6 +73,7 @@ class LambdaConstruct(Construct):
         api_gateway_resource: Resource,
         environment_variables: dict,
         authorizer: CognitoUserPoolsAuthorizer,
+        lambda_role: iam.IRole,
         **kargs,
     ) -> None:
 
@@ -79,7 +81,7 @@ class LambdaConstruct(Construct):
 
         self.stage = stage
         self.stack_name = stack_name
-        self.functions_that_need_cloudwatch_logs_access = []
+        self.lambda_role = lambda_role
 
         self.lambda_layer = lambda_.LayerVersion(
             self,
@@ -105,7 +107,6 @@ class LambdaConstruct(Construct):
         self.add_method_to_resource(
             projects_resource, "GET", self.list_projects, authorizer=authorizer
         )
-        self.functions_that_need_cloudwatch_logs_access.append(self.list_projects)
 
         self.list_project_lambdas = self.create_lambda_function(
             module_name="list_project_lambdas",
@@ -114,7 +115,6 @@ class LambdaConstruct(Construct):
         self.add_method_to_resource(
             project_lambdas_resource, "GET", self.list_project_lambdas, authorizer=authorizer
         )
-        self.functions_that_need_cloudwatch_logs_access.append(self.list_project_lambdas)
 
         self.get_logs = self.create_lambda_function(
             module_name="get_logs",
@@ -123,4 +123,3 @@ class LambdaConstruct(Construct):
         self.add_method_to_resource(
             logs_resource, "GET", self.get_logs, authorizer=authorizer
         )
-        self.functions_that_need_cloudwatch_logs_access.append(self.get_logs)

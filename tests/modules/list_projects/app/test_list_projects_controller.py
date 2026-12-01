@@ -17,7 +17,7 @@ class Test_ListProjectsController:
 
     def test_list_projects_internal_error(self):
         class BrokenRepo(LogRepositoryMock):
-            def list_log_groups(self):
+            def list_log_groups(self, environment):
                 raise Exception("cloudwatch down")
 
         controller = ListProjectsController(ListProjectsUsecase(BrokenRepo(), ProjectRepositoryMock()))
@@ -26,3 +26,19 @@ class Test_ListProjectsController:
 
         assert response.status_code == 500
         assert response.body == "cloudwatch down"
+
+    def test_environment_param(self):
+        controller = ListProjectsController(ListProjectsUsecase(LogRepositoryMock(), ProjectRepositoryMock()))
+
+        response = controller(HttpRequest(query_params={"environment": "hml"}))
+
+        assert response.status_code == 200
+        assert [project["project_id"] for project in response.body["projects"]] == ["reservation"]
+
+    def test_invalid_environment(self):
+        controller = ListProjectsController(ListProjectsUsecase(LogRepositoryMock(), ProjectRepositoryMock()))
+
+        response = controller(HttpRequest(query_params={"environment": "STAGING"}))
+
+        assert response.status_code == 400
+        assert response.body == "Field environment is not valid"

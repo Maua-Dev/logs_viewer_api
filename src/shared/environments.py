@@ -1,6 +1,8 @@
 from enum import Enum
 import os
+from typing import Dict
 
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 from src.shared.domain.observability.observability_interface import IObservability
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
 from src.shared.domain.repositories.project_repository_interface import IProjectRepository
@@ -29,6 +31,8 @@ class Environments:
 
     # prefixo dos log groups que a API enxerga (as Lambdas escrevem em /aws/lambda/<function_name>)
     log_group_prefix: str
+    # role de leitura de logs em cada conta (a API roda em PRD e assume estas roles)
+    reader_role_arns: Dict[EnvironmentEnum, str]
 
     def _configure_local(self):
         from dotenv import load_dotenv
@@ -45,11 +49,16 @@ class Environments:
         if self.stage == STAGE.TEST:
             self.region = "sa-east-1"
             self.log_group_prefix = "/aws/"
+            self.reader_role_arns = {}
 
         else:
             # todas essas variáveis vem de ENVIRONMENT_VARIABLES em iac_stack_template.py
             self.region = os.environ.get("REGION")
             self.log_group_prefix = os.environ.get("LOG_GROUP_PREFIX") or "/aws/lambda/"
+            self.reader_role_arns = {
+                environment: os.environ.get(f"READER_ROLE_ARN_{environment.value}", "")
+                for environment in EnvironmentEnum
+            }
 
     @staticmethod
     def get_log_repo() -> ILogRepository:

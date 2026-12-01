@@ -1,6 +1,7 @@
 from typing import Dict, List
 
 from src.shared.domain.entities.project import Project
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
 from src.shared.domain.repositories.project_repository_interface import IProjectRepository
 from src.shared.helpers.functions.log_group_parser import (
@@ -23,9 +24,9 @@ class ListProjectsUsecase:
         self.log_repo = log_repo
         self.project_repo = project_repo
 
-    def __call__(self) -> List[ProjectSummary]:
+    def __call__(self, environment: EnvironmentEnum) -> List[ProjectSummary]:
         projects = self.project_repo.get_all_projects()
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(), projects)
+        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
 
         counts: Dict[str, int] = {}
         for lambda_log_group in lambdas:

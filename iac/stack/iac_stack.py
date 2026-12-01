@@ -11,6 +11,7 @@ from constructs import Construct
 from components.apigw_construct import ApigwConstruct
 from components.lambda_construct import LambdaConstruct
 from components.ssm_construct import SsmConstruct
+from stack.reader_stack import API_LAMBDA_ROLE_NAME, READER_ROLE_NAME
 
 
 class IacStack(Stack):
@@ -42,6 +43,11 @@ class IacStack(Stack):
             "REGION": self.region,
             "MSS_NAME": stack_name,
             "LOG_GROUP_PREFIX": "/aws/lambda/",
+            # role de leitura de logs de cada conta (criada pela ReaderStack em cada uma)
+            **{
+                f"READER_ROLE_ARN_{environment}": f"arn:aws:iam::{os.environ[f'ACCOUNT_ID_{environment}']}:role/{READER_ROLE_NAME}"
+                for environment in ("DEV", "HML", "PRD")
+            },
         }
 
         # --- Cognito: reaproveita o user pool que já existe na conta (usuários do Portal Interno) ---
@@ -87,6 +93,29 @@ class IacStack(Stack):
             results_cache_ttl=Duration.seconds(0),
         )
 
+        # role de execução das Lambdas com nome fixo: as ReaderStack das outras contas confiam nela.
+        # Ela só pode escrever os próprios logs/traces e assumir as roles de leitura (nada de logs direto)
+        self.lambda_role = iam.Role(
+            self,
+            "ApiLambdaRole",
+            role_name=API_LAMBDA_ROLE_NAME,
+            assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
+            managed_policies=[
+                iam.ManagedPolicy.from_aws_managed_policy_name("service-role/AWSLambdaBasicExecutionRole"),
+                iam.ManagedPolicy.from_aws_managed_policy_name("AWSXRayDaemonWriteAccess"),
+            ],
+        )
+        self.lambda_role.add_to_policy(
+            iam.PolicyStatement(
+                effect=iam.Effect.ALLOW,
+                actions=["sts:AssumeRole"],
+                resources=[
+                    f"arn:aws:iam::{os.environ[f'ACCOUNT_ID_{environment}']}:role/{READER_ROLE_NAME}"
+                    for environment in ("DEV", "HML", "PRD")
+                ],
+            )
+        )
+
         self.lambda_construct = LambdaConstruct(
             self,
             construct_id=f"Lambda",
@@ -95,6 +124,7 @@ class IacStack(Stack):
             stack_name=stack_name,
             environment_variables=ENVIRONMENT_VARIABLES,
             authorizer=self.cognito_authorizer,
+            lambda_role=self.lambda_role,
         )
 
         # instância SSM manager para passar automaticamente variáveis a um hub de "segredos"
@@ -113,22 +143,3 @@ class IacStack(Stack):
             # o CD do logs_viewer_front lê: /logsviewerstackapi/{stage}/cognito/client_id
             extra_params={"cognito/client_id": self.user_pool_client.user_pool_client_id},
         )
-
-        # somente LEITURA nos logs das Lambdas da própria conta/região:
-        # - DescribeLogGroups não aceita restrição por recurso (só "*")
-        # - FilterLogEvents fica limitado aos log groups /aws/lambda/*
-        for function in self.lambda_construct.functions_that_need_cloudwatch_logs_access:
-            function.add_to_role_policy(
-                iam.PolicyStatement(
-                    effect=iam.Effect.ALLOW,
-                    actions=["logs:DescribeLogGroups"],
-                    resources=["*"],
-                )
-            )
-            function.add_to_role_policy(
-                iam.PolicyStatement(
-                    effect=iam.Effect.ALLOW,
-                    actions=["logs:FilterLogEvents", "logs:GetLogEvents"],
-                    resources=[f"arn:aws:logs:{self.region}:{self.account}:log-group:/aws/lambda/*:*"],
-                )
-            )

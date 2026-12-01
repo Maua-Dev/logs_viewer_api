@@ -1,13 +1,16 @@
 name: CD
 
+# Um único deploy: a API roda só na conta PRD e lê o CloudWatch das contas DEV, HML e PRD.
+# Nas contas DEV e HML o CD cria apenas a role de leitura de logs (LogsViewerReaderRole); a API não é deployada lá.
 on:
   push:
     branches:
-      - dev
-      - homolog
       - prod
 
   workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-1
 
 jobs:
   testApp:
@@ -16,13 +19,67 @@ jobs:
   cdkSynth:
     uses: ./.github/workflows/cdk_synth_ci.yml
 
-  DeployToAWS:
+  # role somente-leitura de logs em cada conta (idempotente; só muda se o código da role mudar)
+  DeployReaderRoles:
     needs: [testApp, cdkSynth]
     environment:
-      name: ${{ github.ref_name }}
+      name: prod
     runs-on: ubuntu-latest
-    env:
-      AWS_REGION: us-east-1
+    permissions:
+      id-token: write
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [DEV, HML, PRD]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Resolve account ids
+        run: |
+          echo "ACCOUNT_ID_DEV=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}' | cut -d: -f5)" >> $GITHUB_ENV
+          echo "ACCOUNT_ID_HML=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_HML }}' | cut -d: -f5)" >> $GITHUB_ENV
+          echo "ACCOUNT_ID_PRD=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_PRD }}' | cut -d: -f5)" >> $GITHUB_ENV
+
+      - name: Setup AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars[format('AWS_DEPLOY_ROLE_ARN_{0}', matrix.target)] }}
+          role-session-name: github-action-reader-${{ matrix.target }}
+
+      - name: Installing Dependencies
+        run: |
+          npm install -g aws-cdk
+          pip install -r iac/requirements-infra.txt
+
+      - name: Deploy reader role
+        working-directory: iac
+        run: |
+          ACCOUNT_VAR="ACCOUNT_ID_${{ matrix.target }}"
+          export AWS_ACCOUNT_ID="${!ACCOUNT_VAR}"
+          cdk deploy "$STACK_NAME" --require-approval never
+        env:
+          DEPLOY_TARGET: reader
+          STACK_NAME: LogsViewerStackReader
+          STAGE: prod
+          GITHUB_REF_NAME: prod
+          MSS_NAME: ${{ github.event.repository.name }}
+
+  DeployToAWS:
+    needs: [DeployReaderRoles]
+    environment:
+      name: prod
+    runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
@@ -34,15 +91,18 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Resolve account ids
+        run: |
+          echo "ACCOUNT_ID_DEV=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}' | cut -d: -f5)" >> $GITHUB_ENV
+          echo "ACCOUNT_ID_HML=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_HML }}' | cut -d: -f5)" >> $GITHUB_ENV
+          echo "ACCOUNT_ID_PRD=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN_PRD }}' | cut -d: -f5)" >> $GITHUB_ENV
+
       - name: Setup AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PRD }}
           role-session-name: github-action
-
-      - name: Set AWS Account ID
-        run: echo "AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)" >> $GITHUB_ENV
 
       - name: Setting stage and stack name
         run: |
@@ -60,11 +120,11 @@ jobs:
           cdk synth "$STACK_NAME"
           cdk deploy "$STACK_NAME" --require-approval never
         env:
-          AWS_REGION: ${{ env.AWS_REGION }}
-          AWS_ACCOUNT_ID: ${{ env.AWS_ACCOUNT_ID }}
+          DEPLOY_TARGET: api
+          AWS_ACCOUNT_ID: ${{ env.ACCOUNT_ID_PRD }}
           STACK_NAME: ${{ env.STACK_NAME }}
-          STAGE: ${{ github.ref_name }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+          STAGE: prod
+          GITHUB_REF_NAME: prod
           MSS_NAME: ${{ github.event.repository.name }}
           COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
           COGNITO_CALLBACK_URLS: ${{ vars.LOGS_VIEWER_COGNITO_CALLBACK_URLS }}

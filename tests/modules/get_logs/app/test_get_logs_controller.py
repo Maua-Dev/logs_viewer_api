@@ -80,3 +80,16 @@ class Test_GetLogsController:
         response = self.controller(self._request(project_id="nope"))
 
         assert response.status_code == 404
+
+    def test_environment_param_and_not_found_in_other_environment(self):
+        ok = self.controller(self._request(log_group_name=GROUP, environment="prd", start_time="1699999999", end_time="1700000100"))
+        other = self.controller(self._request(log_group_name=GROUP, environment="HML"))
+
+        assert ok.status_code == 200
+        assert other.status_code == 404
+
+    def test_invalid_environment(self):
+        response = self.controller(self._request(log_group_name=GROUP, environment="QA"))
+
+        assert response.status_code == 400
+        assert response.body == "Field environment is not valid"

@@ -2,6 +2,7 @@ import time
 from typing import List, Optional
 
 from src.shared.domain.entities.log_event import LogEvent
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 from src.shared.domain.enums.log_level_enum import LogLevelEnum
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
 from src.shared.domain.repositories.project_repository_interface import IProjectRepository
@@ -29,6 +30,7 @@ class GetLogsUsecase:
 
     def __call__(
         self,
+        environment: EnvironmentEnum,
         log_group_name: Optional[str] = None,
         project_id: Optional[str] = None,
         start_time: Optional[int] = None,
@@ -45,21 +47,22 @@ class GetLogsUsecase:
         limit = max(1, min(limit, MAX_LIMIT))
 
         projects = self.project_repo.get_all_projects()
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(), projects)
+        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
 
         if log_group_name is not None:
             # só libera log groups de Lambdas descobertos: a API não vira um leitor genérico do CloudWatch
             if log_group_name not in {item.log_group_name for item in lambdas}:
                 raise NoLogGroupFound(log_group_name)
-            return self._get_from_single_group(log_group_name, start_time, end_time, filter_text, level, limit, next_token)
+            return self._get_from_single_group(environment, log_group_name, start_time, end_time, filter_text, level, limit, next_token)
 
         project_groups = [item.log_group_name for item in lambdas if item.project_id == project_id]
         if not project_groups:
             raise NoProjectFound(str(project_id))
-        return self._get_from_many_groups(project_groups, start_time, end_time, filter_text, level, limit)
+        return self._get_from_many_groups(environment, project_groups, start_time, end_time, filter_text, level, limit)
 
     def _get_from_single_group(
         self,
+        environment: EnvironmentEnum,
         log_group_name: str,
         start_time: int,
         end_time: int,
@@ -73,7 +76,7 @@ class GetLogsUsecase:
 
         for _ in range(MAX_PAGES_PER_CALL):
             events, token = self.log_repo.get_log_events(
-                log_group_name, start_time, end_time, filter_text, limit, token
+                environment, log_group_name, start_time, end_time, filter_text, limit, token
             )
             collected.extend(event for event in events if level is None or event.level == level)
             if token is None or len(collected) >= limit:
@@ -83,6 +86,7 @@ class GetLogsUsecase:
 
     def _get_from_many_groups(
         self,
+        environment: EnvironmentEnum,
         log_group_names: List[str],
         start_time: int,
         end_time: int,
@@ -95,7 +99,7 @@ class GetLogsUsecase:
         merged: List[LogEvent] = []
 
         for group_name in selected:
-            page = self._get_from_single_group(group_name, start_time, end_time, filter_text, level, limit, None)
+            page = self._get_from_single_group(environment, group_name, start_time, end_time, filter_text, level, limit, None)
             merged.extend(page.events)
             truncated = truncated or page.next_token is not None
 

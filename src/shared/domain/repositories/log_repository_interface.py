@@ -2,19 +2,21 @@ from abc import ABC, abstractmethod
 from typing import List, Optional, Tuple
 
 from src.shared.domain.entities.log_event import LogEvent
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 
 
 class ILogRepository(ABC):
     """Acesso de leitura aos logs (CloudWatch Logs)."""
 
     @abstractmethod
-    def list_log_groups(self) -> List[str]:
-        """Nomes completos dos log groups das Lambdas (ex: /aws/lambda/minha-funcao)."""
+    def list_log_groups(self, environment: EnvironmentEnum) -> List[str]:
+        """Nomes completos dos log groups das Lambdas do ambiente (ex: /aws/lambda/minha-funcao)."""
         pass
 
     @abstractmethod
     def get_log_events(
         self,
+        environment: EnvironmentEnum,
         log_group_name: str,
         start_time: int,
         end_time: int,

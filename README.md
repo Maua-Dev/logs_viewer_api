@@ -5,7 +5,7 @@ Alimenta o [`logs_viewer_front`](https://github.com/Maua-Dev/logs_viewer_front),
 
 ## Como funciona
 
-1. A API lista os log groups `/aws/lambda/*` da **conta onde ela está deployada** (dev, homolog ou prod — cada stage enxerga a sua própria conta).
+1. A API roda **só na conta PRD** e lista os log groups `/aws/lambda/*` da conta escolhida no parâmetro `environment` (`DEV`, `HML` ou `PRD`, padrão `PRD`). Para ler DEV e HML ela assume, via STS, a role somente-leitura `LogsViewerReaderRole` de cada conta.
 2. Cada log group é associado a um projeto pelo **prefixo do `STACK_NAME`** do repositório que criou a Lambda (catálogo em [`projects_catalog.json`](src/shared/infra/catalog/projects_catalog.json)).
 3. O módulo é extraído do nome da função, nos dois formatos que existem hoje:
 
@@ -32,6 +32,7 @@ Filtros do `GET /logs` (query string):
 
 | Parâmetro | Obrigatório | Descrição |
 |---|---|---|
+| `environment` | não | `DEV`, `HML` ou `PRD` (padrão `PRD`). Vale também para `/projects` e `/projects/{id}/lambdas` |
 | `log_group_name` | um dos dois | Log group de uma Lambda (vem de `/projects/{id}/lambdas`) |
 | `project_id` | um dos dois | Busca no projeto inteiro (até 20 log groups; resposta marca `truncated` se cortou) |
 | `start_time` / `end_time` | não | Epoch (s ou ms) ou ISO 8601. Padrão: última hora |
@@ -91,19 +92,20 @@ pytest
 
 ## Deploy (CD)
 
-Push em `dev`, `homolog` ou `prod` roda os testes, o `cdk synth` e o deploy na conta do stage (`GithubActionsRole` via OIDC).
+Uma única branch: **`prod`**. Push em `prod` roda testes e `cdk synth` e depois:
 
-- **Secrets (organização):** `AWS_ACCOUNT_ID_DEV`, `AWS_ACCOUNT_ID_HOML`, `AWS_ACCOUNT_ID_PROD`
-- **Vars (organização ou repo):** `AWS_REGION`
-- **Vars (por Environment `dev`/`homolog`/`prod`):**
-  - `COGNITO_USER_POOL_ID` — id do user pool existente naquela conta (output `UserPoolId-{stage}` da stack do `port_mss_action`)
-  - `LOGS_VIEWER_COGNITO_CALLBACK_URLS` — URLs do front separadas por vírgula, ex: `https://logs.dev.devmaua.com/login` (o localhost `http://localhost:3000/login` é incluído quando a var está vazia)
-- **Environments:** `dev`, `homolog`, `prod`
+1. **`DeployReaderRoles`** (DEV, HML e PRD): cria a stack `LogsViewerStackReader` em cada conta, que contém **apenas** a role `LogsViewerReaderRole` (somente leitura de logs em `/aws/lambda/*`). Só a role de execução das Lambdas da API (`LogsViewerApiLambdaRole`, conta PRD) pode assumi-la. A API **não** é deployada em DEV nem HML.
+2. **`DeployToAWS`** (PRD): stack `LogsViewerStackApi` (API Gateway + Lambdas + app client no user pool existente).
 
-O CD cria um **app client próprio** no pool existente (SPA, sem secret, authorization code + PKCE) e publica o id dele no SSM em `/logsviewerstackapi/{stage}/cognito/client_id`. O pool em si não é criado nem alterado.
+Configuração no GitHub:
 
-A URL da API é publicada no SSM em `/logsviewerstackapi/{stage}/api/url`; o CD do front lê esse parâmetro, então **nenhuma URL fica no código**.
+- **Environment:** `prod`
+- **Vars do repositório:** `AWS_DEPLOY_ROLE_ARN_DEV`, `AWS_DEPLOY_ROLE_ARN_HML` e `AWS_DEPLOY_ROLE_ARN_PRD` (ARN da `GithubActionsRole` de cada conta; os ids de conta são extraídos daí)
+- **Vars do environment `prod`:** `COGNITO_USER_POOL_ID` (`us-east-1_FyCN8bYwh`) e `LOGS_VIEWER_COGNITO_CALLBACK_URLS` (`https://devwatch.devmaua.com/login`)
 
-### Permissões na AWS
+A URL da API é publicada no SSM em `/logsviewerstackapi/prod/api/url`, e o id do app client em `/logsviewerstackapi/prod/cognito/client_id`; o CD do front lê os dois, então **nenhuma URL fica no código**.
 
-As Lambdas recebem somente leitura: `logs:DescribeLogGroups` e `logs:FilterLogEvents`/`GetLogEvents` em `arn:aws:logs:<região>:<conta>:log-group:/aws/lambda/*:*`.
+### Permissões
+
+- Lambdas da API: só escrevem os próprios logs/traces e podem **assumir** as três `LogsViewerReaderRole`.
+- `LogsViewerReaderRole` (por conta): `logs:DescribeLogGroups` e `logs:FilterLogEvents`/`GetLogEvents` em `arn:aws:logs:<região>:<conta>:log-group:/aws/lambda/*:*`.

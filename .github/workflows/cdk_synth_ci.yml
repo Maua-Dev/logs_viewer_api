@@ -24,17 +24,19 @@ jobs:
           pip install -r iac/requirements-infra.txt
           npm install -g aws-cdk
 
-      # STAGE/GITHUB_REF_NAME fixos: iac/app.py normaliza; não precisa de step "Resolve STAGE".
-      # No projeto real, renomeie só o prefixo de STACK_NAME (e MSS_NAME se quiser).
-      - name: CDK synth
+      - name: CDK synth (API e role de leitura)
         working-directory: iac
-        run: cdk synth
+        run: |
+          DEPLOY_TARGET=api STACK_NAME=LogsViewerStackApi cdk synth --quiet
+          DEPLOY_TARGET=reader STACK_NAME=LogsViewerStackReader cdk synth --quiet
         env:
-          AWS_REGION: eu-east-1
+          AWS_REGION: us-east-1
           AWS_ACCOUNT_ID: "000000000000"
-          STACK_NAME: LogsViewerStackApiCi
           STAGE: ci
           GITHUB_REF_NAME: ci
           MSS_NAME: logs_viewer_api
           COGNITO_USER_POOL_ID: us-east-1_example
           COGNITO_CALLBACK_URLS: http://localhost:3000/login
+          ACCOUNT_ID_DEV: "111111111111"
+          ACCOUNT_ID_HML: "222222222222"
+          ACCOUNT_ID_PRD: "333333333333"

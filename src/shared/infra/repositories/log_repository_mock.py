@@ -1,6 +1,7 @@
 from typing import List, Optional, Tuple
 
 from src.shared.domain.entities.log_event import LogEvent
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
 from src.shared.helpers.functions.log_level_parser import detect_level, extract_request_id
 
@@ -43,11 +44,15 @@ class LogRepositoryMock(ILogRepository):
             for index, (timestamp, message) in enumerate(messages)
         ]
 
-    def list_log_groups(self) -> List[str]:
+    def list_log_groups(self, environment: EnvironmentEnum) -> List[str]:
+        # o mock devolve os mesmos log groups para os três ambientes, exceto HML (só uma Lambda)
+        if environment == EnvironmentEnum.HML:
+            return [self.log_groups[2]]
         return list(self.log_groups)
 
     def get_log_events(
         self,
+        environment: EnvironmentEnum,
         log_group_name: str,
         start_time: int,
         end_time: int,
@@ -55,7 +60,7 @@ class LogRepositoryMock(ILogRepository):
         limit: int = 100,
         next_token: Optional[str] = None,
     ) -> Tuple[List[LogEvent], Optional[str]]:
-        if log_group_name not in self.log_groups:
+        if log_group_name not in self.list_log_groups(environment):
             return [], None
 
         matching = [

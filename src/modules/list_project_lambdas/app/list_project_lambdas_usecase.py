@@ -1,6 +1,7 @@
 from typing import List
 
 from src.shared.domain.entities.lambda_log_group import LambdaLogGroup
+from src.shared.domain.enums.environment_enum import EnvironmentEnum
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
 from src.shared.domain.repositories.project_repository_interface import IProjectRepository
 from src.shared.helpers.errors.usecase_errors import NoProjectFound
@@ -12,13 +13,13 @@ class ListProjectLambdasUsecase:
         self.log_repo = log_repo
         self.project_repo = project_repo
 
-    def __call__(self, project_id: str) -> List[LambdaLogGroup]:
+    def __call__(self, project_id: str, environment: EnvironmentEnum) -> List[LambdaLogGroup]:
         projects = self.project_repo.get_all_projects()
         known_ids = {project.project_id for project in projects} | {OTHERS_PROJECT_ID}
         if project_id not in known_ids:
             raise NoProjectFound(project_id)
 
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(), projects)
+        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
         project_lambdas = [item for item in lambdas if item.project_id == project_id]
         if not project_lambdas and project_id != OTHERS_PROJECT_ID:
             raise NoProjectFound(project_id)

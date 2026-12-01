@@ -33,3 +33,14 @@ class Test_ListProjectLambdasController:
         response = self.controller(HttpRequest(query_params={"project_id": "nope"}))
 
         assert response.status_code == 404
+
+    def test_environment_param(self):
+        response = self.controller(HttpRequest(query_params={"project_id": "reservation", "environment": "HML"}))
+
+        assert response.status_code == 200
+        assert [item["module"] for item in response.body["lambdas"]] == ["get_all_bookings"]
+
+    def test_invalid_environment(self):
+        response = self.controller(HttpRequest(query_params={"project_id": "reservation", "environment": "x"}))
+
+        assert response.status_code == 400
