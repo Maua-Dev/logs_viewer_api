@@ -21,6 +21,8 @@ jobs:
     environment:
       name: ${{ github.ref_name }}
     runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
     permissions:
       id-token: write
       contents: read
@@ -32,24 +34,15 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Set AWS Account ID
-        run: |
-          if [[ "${{ github.ref_name }}" == "dev" ]]; then
-            echo "AWS_ACCOUNT_ID=${{ secrets.AWS_ACCOUNT_ID_DEV }}" >> $GITHUB_ENV
-          elif [[ "${{ github.ref_name }}" == "homolog" ]]; then
-            echo "AWS_ACCOUNT_ID=${{ secrets.AWS_ACCOUNT_ID_HOML }}" >> $GITHUB_ENV
-          elif [[ "${{ github.ref_name }}" == "prod" ]]; then
-            echo "AWS_ACCOUNT_ID=${{ secrets.AWS_ACCOUNT_ID_PROD }}" >> $GITHUB_ENV
-          else
-            echo "Invalid branch name: ${{ github.ref_name }}" && exit 1
-          fi
-
       - name: Setup AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-region: ${{ vars.AWS_REGION }}
-          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/GithubActionsRole
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           role-session-name: github-action
+
+      - name: Set AWS Account ID
+        run: echo "AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)" >> $GITHUB_ENV
 
       - name: Setting stage and stack name
         run: |
@@ -67,7 +60,7 @@ jobs:
           cdk synth "$STACK_NAME"
           cdk deploy "$STACK_NAME" --require-approval never
         env:
-          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_REGION: ${{ env.AWS_REGION }}
           AWS_ACCOUNT_ID: ${{ env.AWS_ACCOUNT_ID }}
           STACK_NAME: ${{ env.STACK_NAME }}
           STAGE: ${{ github.ref_name }}
