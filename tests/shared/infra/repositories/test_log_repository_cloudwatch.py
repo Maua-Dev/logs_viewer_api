@@ -57,7 +57,28 @@ class FakeLogs:
         }
 
 
-def _repo(sts=None):
+class FakeLambdaPaginator:
+    def __init__(self, functions):
+        self.functions = functions
+
+    def paginate(self):
+        yield {"Functions": self.functions[:1]}
+        yield {"Functions": self.functions[1:]}
+
+
+class FakeLambda:
+    def __init__(self, functions=None, error=None):
+        self.functions = functions or []
+        self.error = error
+
+    def get_paginator(self, name):
+        assert name == "list_functions"
+        if self.error:
+            raise self.error
+        return FakeLambdaPaginator(self.functions)
+
+
+def _repo(sts=None, lambda_client=None):
     created = []
 
     def factory(credentials):
@@ -65,7 +86,13 @@ def _repo(sts=None):
         created.append(client)
         return client
 
-    repo = LogRepositoryCloudWatch(region="us-east-1", reader_role_arns=ROLES, sts_client=sts or FakeSts(), logs_client_factory=factory)
+    repo = LogRepositoryCloudWatch(
+        region="us-east-1",
+        reader_role_arns=ROLES,
+        sts_client=sts or FakeSts(),
+        logs_client_factory=factory,
+        lambda_client_factory=lambda credentials: lambda_client or FakeLambda(),
+    )
     return repo, created
 
 
@@ -102,7 +129,7 @@ class Test_LogRepositoryCloudWatch:
         assert len(sts.calls) == 2
 
     def test_missing_role_for_environment(self):
-        repo = LogRepositoryCloudWatch(region="us-east-1", reader_role_arns={}, sts_client=FakeSts(), logs_client_factory=lambda c: FakeLogs("x"))
+        repo = LogRepositoryCloudWatch(region="us-east-1", reader_role_arns={}, sts_client=FakeSts(), logs_client_factory=lambda c: FakeLogs("x"), lambda_client_factory=lambda c: FakeLambda())
 
         with pytest.raises(Exception, match="not configured for environment DEV"):
             repo.list_log_groups(EnvironmentEnum.DEV)
@@ -120,3 +147,21 @@ class Test_LogRepositoryCloudWatch:
         assert token == "next"
         assert events[0].level.value == "ERROR" and events[0].message == "[ERROR]\tboom"
         assert events[0].log_group_name == "/aws/lambda/x"
+
+    def test_list_function_handlers(self):
+        functions = [
+            {"FunctionName": "fn-a", "Handler": "app.create_action_presenter.lambda_handler"},
+            {"FunctionName": "fn-b", "Handler": "app.download_members_presenter.lambda_handler"},
+            {"FunctionName": "layer-only"},  # sem handler (ex: imagem de container)
+        ]
+        repo, _ = _repo(lambda_client=FakeLambda(functions))
+
+        assert repo.list_function_handlers(EnvironmentEnum.PRD) == {
+            "fn-a": "app.create_action_presenter.lambda_handler",
+            "fn-b": "app.download_members_presenter.lambda_handler",
+        }
+
+    def test_list_function_handlers_falls_back_to_empty_on_error(self):
+        repo, _ = _repo(lambda_client=FakeLambda(error=Exception("AccessDenied")))
+
+        assert repo.list_function_handlers(EnvironmentEnum.PRD) == {}

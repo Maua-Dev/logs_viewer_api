@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from src.shared.domain.entities.log_event import LogEvent
 from src.shared.domain.enums.environment_enum import EnvironmentEnum
@@ -11,6 +11,14 @@ class ILogRepository(ABC):
     @abstractmethod
     def list_log_groups(self, environment: EnvironmentEnum) -> List[str]:
         """Nomes completos dos log groups das Lambdas do ambiente (ex: /aws/lambda/minha-funcao)."""
+        pass
+
+    @abstractmethod
+    def list_function_handlers(self, environment: EnvironmentEnum) -> Dict[str, str]:
+        """
+        {function_name: handler} das Lambdas do ambiente (ex: app.create_action_presenter.lambda_handler).
+        O handler guarda o nome exato do módulo, que o CloudFormation pode truncar no nome da função.
+        """
         pass
 
     @abstractmethod

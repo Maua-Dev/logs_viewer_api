@@ -47,7 +47,11 @@ class GetLogsUsecase:
         limit = max(1, min(limit, MAX_LIMIT))
 
         projects = self.project_repo.get_all_projects()
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
+        lambdas = classify_log_groups(
+            self.log_repo.list_log_groups(environment),
+            projects,
+            self.log_repo.list_function_handlers(environment),
+        )
 
         if log_group_name is not None:
             # só libera log groups de Lambdas descobertos: a API não vira um leitor genérico do CloudWatch

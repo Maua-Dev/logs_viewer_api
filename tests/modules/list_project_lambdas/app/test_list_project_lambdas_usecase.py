@@ -35,3 +35,23 @@ class Test_ListProjectLambdasUsecase:
     def test_project_without_lambdas_in_environment(self):
         with pytest.raises(NoProjectFound):
             self.usecase("aero", EnvironmentEnum.HML)
+
+
+class Test_ListProjectLambdasUsecaseHandlers:
+    def test_module_comes_from_the_handler_when_available(self):
+        from src.shared.domain.entities.project import Project, ProjectComponent
+        from src.shared.domain.enums.component_kind_enum import ComponentKindEnum
+        from src.shared.domain.repositories.project_repository_interface import IProjectRepository
+
+        class Repo(IProjectRepository):
+            def get_all_projects(self):
+                return [Project(project_id="portal_interno", name="Portal Interno", components=[
+                    ProjectComponent(repo="port_mss_action", kind=ComponentKindEnum.BACK, match=["PortalInternoActionStack"])])]
+
+        log_repo = LogRepositoryMock()
+        log_repo.log_groups = ["/aws/lambda/PortalInternoActionStackprod-Creat1A2B3C4D-AbCdEfGh1234"]
+        usecase = ListProjectLambdasUsecase(log_repo, Repo())
+
+        lambdas = usecase("portal_interno", EnvironmentEnum.PRD)
+
+        assert [item.module for item in lambdas] == ["create_action"]

@@ -26,7 +26,11 @@ class ListProjectsUsecase:
 
     def __call__(self, environment: EnvironmentEnum) -> List[ProjectSummary]:
         projects = self.project_repo.get_all_projects()
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
+        lambdas = classify_log_groups(
+            self.log_repo.list_log_groups(environment),
+            projects,
+            self.log_repo.list_function_handlers(environment),
+        )
 
         counts: Dict[str, int] = {}
         for lambda_log_group in lambdas:

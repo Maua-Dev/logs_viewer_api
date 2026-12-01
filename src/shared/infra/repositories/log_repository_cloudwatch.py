@@ -30,6 +30,7 @@ class LogRepositoryCloudWatch(ILogRepository):
         log_group_prefix: str = LAMBDA_LOG_GROUP_PREFIX,
         sts_client: Any = None,
         logs_client_factory: Any = None,
+        lambda_client_factory: Any = None,
     ):
         from src.shared.environments import Environments
 
@@ -39,9 +40,11 @@ class LogRepositoryCloudWatch(ILogRepository):
         self.log_group_prefix = log_group_prefix
         self._sts_client = sts_client
         self._logs_client_factory = logs_client_factory or self._build_logs_client
+        self._lambda_client_factory = lambda_client_factory or self._build_lambda_client
 
         # a instância vive entre invocações "quentes" da Lambda: reaproveita clients e listagens
-        self._clients: Dict[EnvironmentEnum, Tuple[Any, float]] = {}
+        self._clients: Dict[EnvironmentEnum, Tuple[Any, float, Any]] = {}
+        self._handlers_cache: Dict[EnvironmentEnum, Tuple[Dict[str, str], float]] = {}
         self._log_groups_cache: Dict[EnvironmentEnum, Tuple[List[str], float]] = {}
 
     # ---------- clients por ambiente (AssumeRole) ----------
@@ -61,10 +64,20 @@ class LogRepositoryCloudWatch(ILogRepository):
             aws_session_token=credentials["SessionToken"],
         )
 
-    def _logs_client(self, environment: EnvironmentEnum):
+    def _build_lambda_client(self, credentials: Dict[str, Any]):
+        return boto3.client(
+            "lambda",
+            region_name=self.region,
+            aws_access_key_id=credentials["AccessKeyId"],
+            aws_secret_access_key=credentials["SecretAccessKey"],
+            aws_session_token=credentials["SessionToken"],
+        )
+
+    def _session_clients(self, environment: EnvironmentEnum) -> Tuple[Any, Any]:
+        """(logs_client, lambda_client) da conta, com as credenciais da role de leitura (renovadas antes de expirar)."""
         cached = self._clients.get(environment)
         if cached and cached[1] - time.time() > _CREDENTIALS_REFRESH_MARGIN_SECONDS:
-            return cached[0]
+            return cached[0], cached[2]
 
         role_arn = self.reader_role_arns.get(environment)
         if not role_arn:
@@ -83,9 +96,13 @@ class LogRepositoryCloudWatch(ILogRepository):
             else float(expiration)
         )
 
-        client = self._logs_client_factory(credentials)
-        self._clients[environment] = (client, expires_at)
-        return client
+        logs_client = self._logs_client_factory(credentials)
+        lambda_client = self._lambda_client_factory(credentials)
+        self._clients[environment] = (logs_client, expires_at, lambda_client)
+        return logs_client, lambda_client
+
+    def _logs_client(self, environment: EnvironmentEnum):
+        return self._session_clients(environment)[0]
 
     # ---------- ILogRepository ----------
 
@@ -101,6 +118,27 @@ class LogRepositoryCloudWatch(ILogRepository):
 
         self._log_groups_cache[environment] = (names, time.monotonic())
         return list(names)
+
+    def list_function_handlers(self, environment: EnvironmentEnum) -> Dict[str, str]:
+        cached = self._handlers_cache.get(environment)
+        if cached and time.monotonic() - cached[1] < _LOG_GROUPS_CACHE_TTL_SECONDS:
+            return dict(cached[0])
+
+        handlers: Dict[str, str] = {}
+        try:
+            lambda_client = self._session_clients(environment)[1]
+            paginator = lambda_client.get_paginator("list_functions")
+            for page in paginator.paginate():
+                for function in page.get("Functions", []):
+                    if function.get("Handler"):
+                        handlers[function["FunctionName"]] = function["Handler"]
+        except Exception as err:
+            # sem permissão (role de leitura antiga) ou falha de rede: segue só com o nome do log group
+            print(f"Could not list lambda handlers for {environment.value}: {err}")
+            return {}
+
+        self._handlers_cache[environment] = (handlers, time.monotonic())
+        return dict(handlers)
 
     def get_log_events(
         self,

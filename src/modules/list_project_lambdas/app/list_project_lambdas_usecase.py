@@ -19,7 +19,11 @@ class ListProjectLambdasUsecase:
         if project_id not in known_ids:
             raise NoProjectFound(project_id)
 
-        lambdas = classify_log_groups(self.log_repo.list_log_groups(environment), projects)
+        lambdas = classify_log_groups(
+            self.log_repo.list_log_groups(environment),
+            projects,
+            self.log_repo.list_function_handlers(environment),
+        )
         project_lambdas = [item for item in lambdas if item.project_id == project_id]
         if not project_lambdas and project_id != OTHERS_PROJECT_ID:
             raise NoProjectFound(project_id)

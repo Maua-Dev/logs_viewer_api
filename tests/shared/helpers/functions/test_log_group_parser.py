@@ -2,6 +2,7 @@ import pytest
 
 from src.shared.domain.enums.component_kind_enum import ComponentKindEnum
 from src.shared.helpers.functions.log_group_parser import (
+    module_from_handler,
     OTHERS_PROJECT_ID,
     classify_log_group,
     classify_log_groups,
@@ -74,3 +75,28 @@ class Test_LogGroupParser:
     def test_classify_log_groups_is_sorted(self):
         names = ["/aws/lambda/b-ReservationStackApi-dev", "/aws/lambda/a-ReservationStackApi-dev"]
         assert [item.module for item in classify_log_groups(names, self.projects)] == ["a", "b"]
+
+    def test_module_from_handler(self):
+        assert module_from_handler("app.download_members_presenter.lambda_handler") == "download_members"
+        assert module_from_handler("index.handler") is None
+        assert module_from_handler(None) is None
+
+    def test_handler_gives_the_exact_module_when_the_name_is_truncated(self):
+        # o CloudFormation corta o nome da função: "download_members" vira "Downl"
+        name = "/aws/lambda/PortalInternoActionStackprod-Downl1A2B3C4D-AbCdEfGh1234"
+        function_name = "PortalInternoActionStackprod-Downl1A2B3C4D-AbCdEfGh1234"
+        handlers = {function_name: "app.download_members_presenter.lambda_handler"}
+
+        without_handler = classify_log_group(name, self.projects)
+        with_handler = classify_log_group(name, self.projects, handlers)
+
+        assert without_handler.project_id == with_handler.project_id == "portal_interno"
+        assert without_handler.module == "downl"
+        assert with_handler.module == "download_members"
+
+    def test_handler_also_names_functions_outside_the_catalog(self):
+        name = "/aws/lambda/some-unknown-fn"
+        result = classify_log_group(name, self.projects, {"some-unknown-fn": "app.do_thing_presenter.lambda_handler"})
+
+        assert result.project_id == OTHERS_PROJECT_ID
+        assert result.module == "do_thing"

@@ -35,6 +35,12 @@ class ReaderStack(Stack):
             ),
         )
 
+        # ListFunctions (também só "*") dá o handler de cada função: é dele que sai o nome exato do módulo,
+        # já que o CloudFormation trunca o nome da função e do log group
+        self.reader_role.add_to_policy(
+            iam.PolicyStatement(effect=iam.Effect.ALLOW, actions=["lambda:ListFunctions"], resources=["*"])
+        )
+
         # DescribeLogGroups não aceita restrição por recurso (só "*"); a leitura dos eventos fica limitada a /aws/lambda/*
         self.reader_role.add_to_policy(
             iam.PolicyStatement(effect=iam.Effect.ALLOW, actions=["logs:DescribeLogGroups"], resources=["*"])

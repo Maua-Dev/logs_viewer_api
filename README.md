@@ -7,7 +7,7 @@ Alimenta o [`logs_viewer_front`](https://github.com/Maua-Dev/logs_viewer_front),
 
 1. A API roda **só na conta PRD** e lista os log groups `/aws/lambda/*` da conta escolhida no parâmetro `environment` (`DEV`, `HML` ou `PRD`, padrão `PRD`). Para ler DEV e HML ela assume, via STS, a role somente-leitura `LogsViewerReaderRole` de cada conta.
 2. Cada log group é associado a um projeto pelo **prefixo do `STACK_NAME`** do repositório que criou a Lambda (catálogo em [`projects_catalog.json`](src/shared/infra/catalog/projects_catalog.json)).
-3. O módulo é extraído do nome da função, nos dois formatos que existem hoje:
+3. O módulo vem, de preferência, do **handler** da função (`app.{module}_presenter.lambda_handler`, via `lambda:ListFunctions`), que é exato. Isso é necessário porque o CloudFormation **trunca** o nome das funções sem `function_name` (ex: `download_members` vira `Downl…`). Sem o handler, o módulo é extraído do nome, nos formatos que existem hoje:
 
 | Formato do nome | Exemplo | Módulo |
 |---|---|---|
@@ -108,4 +108,4 @@ A URL da API é publicada no SSM em `/logsviewerstackapi/prod/api/url`, e o id d
 ### Permissões
 
 - Lambdas da API: só escrevem os próprios logs/traces e podem **assumir** as três `LogsViewerReaderRole`.
-- `LogsViewerReaderRole` (por conta): `logs:DescribeLogGroups` e `logs:FilterLogEvents`/`GetLogEvents` em `arn:aws:logs:<região>:<conta>:log-group:/aws/lambda/*:*`.
+- `LogsViewerReaderRole` (por conta): `logs:DescribeLogGroups`, `logs:FilterLogEvents`/`GetLogEvents` em `arn:aws:logs:<região>:<conta>:log-group:/aws/lambda/*:*` e `lambda:ListFunctions` (para ler o handler de cada função).

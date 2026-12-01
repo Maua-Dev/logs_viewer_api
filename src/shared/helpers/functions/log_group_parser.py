@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from src.shared.domain.entities.lambda_log_group import LambdaLogGroup
 from src.shared.domain.entities.project import Project, ProjectComponent
@@ -16,6 +16,8 @@ _TRAILING_HASH_REGEX = re.compile(r"(?<=[a-z])[0-9A-F]{1,8}$")
 # "AeroMssLambdasCreateCmSimulation" -> "CreateCmSimulation"
 _CONSTRUCT_PREFIX_REGEX = re.compile(r"^[A-Za-z0-9]*?Lambdas?(?=[A-Z])")
 _CAMEL_BOUNDARY_REGEX = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+# handler padrão dos MSS: app.{module}_presenter.lambda_handler
+_HANDLER_MODULE_REGEX = re.compile(r"^app\.(?P<module>.+)_presenter\.lambda_handler$")
 
 
 @dataclass(frozen=True)
@@ -80,17 +82,30 @@ def _extract_stage(function_name: str, match: _Match) -> Optional[str]:
     return candidate if candidate in _KNOWN_STAGES else None
 
 
-def classify_log_group(log_group_name: str, projects: List[Project]) -> LambdaLogGroup:
-    """Associa um log group ao projeto/repo dono dele (ou ao projeto 'others')."""
+def module_from_handler(handler: Optional[str]) -> Optional[str]:
+    match = _HANDLER_MODULE_REGEX.match(handler or "")
+    return match.group("module") if match else None
+
+
+def classify_log_group(
+    log_group_name: str,
+    projects: List[Project],
+    function_handlers: Optional[Dict[str, str]] = None,
+) -> LambdaLogGroup:
+    """
+    Associa um log group ao projeto/repo dono dele (ou ao projeto 'others').
+    Quando o handler da função é conhecido, o módulo vem dele (exato); senão, do nome da função.
+    """
     function_name = function_name_from_log_group(log_group_name)
     match = _find_match(function_name, projects)
+    handler_module = module_from_handler((function_handlers or {}).get(function_name))
 
     if match is None:
         return LambdaLogGroup(
             log_group_name=log_group_name,
             function_name=function_name,
             project_id=OTHERS_PROJECT_ID,
-            module=function_name,
+            module=handler_module or function_name,
         )
 
     return LambdaLogGroup(
@@ -99,10 +114,14 @@ def classify_log_group(log_group_name: str, projects: List[Project]) -> LambdaLo
         project_id=match.project.project_id,
         component_repo=match.component.repo,
         component_kind=ComponentKindEnum(match.component.kind),
-        module=_extract_module(function_name, match),
+        module=handler_module or _extract_module(function_name, match),
         stage=_extract_stage(function_name, match),
     )
 
 
-def classify_log_groups(log_group_names: List[str], projects: List[Project]) -> List[LambdaLogGroup]:
-    return [classify_log_group(name, projects) for name in sorted(log_group_names)]
+def classify_log_groups(
+    log_group_names: List[str],
+    projects: List[Project],
+    function_handlers: Optional[Dict[str, str]] = None,
+) -> List[LambdaLogGroup]:
+    return [classify_log_group(name, projects, function_handlers) for name in sorted(log_group_names)]

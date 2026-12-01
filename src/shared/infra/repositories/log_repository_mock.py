@@ -1,4 +1,4 @@
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from src.shared.domain.entities.log_event import LogEvent
 from src.shared.domain.enums.environment_enum import EnvironmentEnum
@@ -49,6 +49,12 @@ class LogRepositoryMock(ILogRepository):
         if environment == EnvironmentEnum.HML:
             return [self.log_groups[2]]
         return list(self.log_groups)
+
+    def list_function_handlers(self, environment: EnvironmentEnum) -> Dict[str, str]:
+        # só as funções com nome truncado pelo CloudFormation precisam do handler para achar o módulo
+        return {
+            "PortalInternoActionStackprod-Creat1A2B3C4D-AbCdEfGh1234": "app.create_action_presenter.lambda_handler",
+        }
 
     def get_log_events(
         self,
