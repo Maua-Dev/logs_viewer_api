@@ -42,8 +42,6 @@ class IacStack(Stack):
             "REGION": self.region,
             "MSS_NAME": stack_name,
             "LOG_GROUP_PREFIX": "/aws/lambda/",
-            # e-mails (separados por vírgula) que podem ver os logs; vazio = ninguém entra
-            "ALLOWED_EMAILS": os.environ.get("ALLOWED_EMAILS", ""),
         }
 
         # --- Cognito: reaproveita o user pool que já existe na conta (usuários do Portal Interno) ---

@@ -20,7 +20,7 @@ Log groups que não batem com nenhum projeto aparecem em **"Outros"** — nada f
 ## Rotas
 
 Todas exigem o **ID token do Cognito** no header `Authorization` (sem `Bearer`, igual ao `port_mss_action`).
-O API Gateway valida o token com `CognitoUserPoolsAuthorizer` no **user pool que já existe** na conta (os usuários do Portal Interno) e, depois, a API só libera e-mails verificados listados em `ALLOWED_EMAILS`. Como o pool aceita auto-cadastro, logar não basta: **lista vazia = ninguém entra** (resposta 403).
+O API Gateway valida o token com `CognitoUserPoolsAuthorizer` no **user pool que já existe** na conta (os usuários do Portal Interno). Qualquer usuário do pool consegue ver os logs (mesma decisão do `devmaua_go`); se o pool permitir auto-cadastro, isso vale para quem se cadastrar — restrinja desligando o auto-cadastro no pool ou filtrando por grupo (`cognito:groups`).
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -98,7 +98,6 @@ Push em `dev`, `homolog` ou `prod` roda os testes, o `cdk synth` e o deploy na c
 - **Vars (por Environment `dev`/`homolog`/`prod`):**
   - `COGNITO_USER_POOL_ID` — id do user pool existente naquela conta (output `UserPoolId-{stage}` da stack do `port_mss_action`)
   - `LOGS_VIEWER_COGNITO_CALLBACK_URLS` — URLs do front separadas por vírgula, ex: `https://logs.dev.devmaua.com/login` (o localhost `http://localhost:3000/login` é incluído quando a var está vazia)
-  - `LOGS_VIEWER_ALLOWED_EMAILS` — e-mails que podem ver os logs, separados por vírgula
 - **Environments:** `dev`, `homolog`, `prod`
 
 O CD cria um **app client próprio** no pool existente (SPA, sem secret, authorization code + PKCE) e publica o id dele no SSM em `/logsviewerstackapi/{stage}/cognito/client_id`. O pool em si não é criado nem alterado.

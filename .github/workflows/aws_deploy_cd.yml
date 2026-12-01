@@ -75,4 +75,3 @@ jobs:
           MSS_NAME: ${{ github.event.repository.name }}
           COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
           COGNITO_CALLBACK_URLS: ${{ vars.LOGS_VIEWER_COGNITO_CALLBACK_URLS }}
-          ALLOWED_EMAILS: ${{ vars.LOGS_VIEWER_ALLOWED_EMAILS }}

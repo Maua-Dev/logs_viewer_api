@@ -38,4 +38,3 @@ jobs:
           MSS_NAME: logs_viewer_api
           COGNITO_USER_POOL_ID: us-east-1_example
           COGNITO_CALLBACK_URLS: http://localhost:3000/login
-          ALLOWED_EMAILS: ci@maua.br

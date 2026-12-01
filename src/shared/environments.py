@@ -1,6 +1,5 @@
 from enum import Enum
 import os
-from typing import Optional
 
 from src.shared.domain.observability.observability_interface import IObservability
 from src.shared.domain.repositories.log_repository_interface import ILogRepository
@@ -30,8 +29,6 @@ class Environments:
 
     # prefixo dos log groups que a API enxerga (as Lambdas escrevem em /aws/lambda/<function_name>)
     log_group_prefix: str
-    # e-mails (separados por vírgula) autorizados a ver os logs; vazio = ninguém entra
-    allowed_emails: Optional[str] = None
 
     def _configure_local(self):
         from dotenv import load_dotenv
@@ -48,13 +45,11 @@ class Environments:
         if self.stage == STAGE.TEST:
             self.region = "sa-east-1"
             self.log_group_prefix = "/aws/"
-            self.allowed_emails = "tester@maua.br"
 
         else:
             # todas essas variáveis vem de ENVIRONMENT_VARIABLES em iac_stack_template.py
             self.region = os.environ.get("REGION")
             self.log_group_prefix = os.environ.get("LOG_GROUP_PREFIX") or "/aws/lambda/"
-            self.allowed_emails = os.environ.get("ALLOWED_EMAILS")
 
     @staticmethod
     def get_log_repo() -> ILogRepository:

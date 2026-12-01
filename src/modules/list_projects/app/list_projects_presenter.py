@@ -1,7 +1,6 @@
 from .list_projects_controller import ListProjectsController
 from .list_projects_usecase import ListProjectsUsecase
 from src.shared.environments import Environments
-from src.shared.helpers.auth.allowed_users import allowed_users_only
 from src.shared.helpers.external_interfaces.http_lambda_requests import LambdaHttpRequest, LambdaHttpResponse
 from src.shared.helpers.observability.wrap_handler import observed_handler
 
@@ -12,7 +11,6 @@ controller = ListProjectsController(usecase)
 
 
 @observed_handler("list_projects")
-@allowed_users_only
 def lambda_handler(event, context):
     http_request = LambdaHttpRequest(data=event)
     response = controller(http_request)

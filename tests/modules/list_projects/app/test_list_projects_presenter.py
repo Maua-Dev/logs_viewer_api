@@ -14,10 +14,7 @@ class Test_ListProjectsPresenter:
             "headers": {},
             "queryStringParameters": None,
             "pathParameters": None,
-            "requestContext": {
-                "http": {"method": "GET", "path": "/projects"},
-                "authorizer": {"claims": {"email": "tester@maua.br", "email_verified": "true"}},
-            },
+            "requestContext": {"http": {"method": "GET", "path": "/projects"}},
             "body": None,
         }
 

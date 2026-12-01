@@ -18,10 +18,7 @@ class Test_GetLogsPresenter:
                 "end_time": "1700000100000",
             },
             "pathParameters": None,
-            "requestContext": {
-                "http": {"method": "GET", "path": "/logs"},
-                "authorizer": {"claims": {"email": "tester@maua.br", "email_verified": "true"}},
-            },
+            "requestContext": {"http": {"method": "GET", "path": "/logs"}},
             "body": None,
         }
 

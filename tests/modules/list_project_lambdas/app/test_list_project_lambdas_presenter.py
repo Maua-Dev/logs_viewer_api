@@ -14,10 +14,7 @@ class Test_ListProjectLambdasPresenter:
             "headers": {},
             "queryStringParameters": None,
             "pathParameters": {"project_id": "reservation"},
-            "requestContext": {
-                "http": {"method": "GET", "path": "/projects/reservation/lambdas"},
-                "authorizer": {"claims": {"email": "tester@maua.br", "email_verified": "true"}},
-            },
+            "requestContext": {"http": {"method": "GET", "path": "/projects/reservation/lambdas"}},
             "body": None,
         }
 
