@@ -1,0 +1,97 @@
+{
+  "projects": [
+    {
+      "project_id": "reservation",
+      "name": "Reservation",
+      "components": [
+        {"repo": "reservation_api", "kind": "back", "match": ["ReservationStackApi"]},
+        {"repo": "reservation_mss_user", "kind": "back", "match": ["ReservationStackMssUser"]},
+        {"repo": "reservation_mss_alert", "kind": "back", "match": ["ReservationStackAlert"]},
+        {"repo": "reservation_front", "kind": "front", "match": ["ReservationStackFront"]}
+      ]
+    },
+    {
+      "project_id": "aero",
+      "name": "Aero",
+      "components": [
+        {"repo": "aero_mss", "kind": "back", "match": ["AeroMssStack"]},
+        {"repo": "aero_front", "kind": "front", "match": ["AeroStackFront"]}
+      ]
+    },
+    {
+      "project_id": "dev_medias",
+      "name": "Dev Médias",
+      "components": [
+        {"repo": "dev_medias_back", "kind": "back", "match": ["DevMediasStackV2", "DevMediasStack"]}
+      ]
+    },
+    {
+      "project_id": "luz",
+      "name": "Luz",
+      "components": [
+        {"repo": "luz_mss", "kind": "back", "match": ["LuzMssStack"]},
+        {"repo": "luz_front", "kind": "front", "match": ["LuzStackFront"]}
+      ]
+    },
+    {
+      "project_id": "portal_das_entidades",
+      "name": "Portal das Entidades",
+      "components": [
+        {"repo": "pe_mss", "kind": "back", "match": ["PortalDasEntidadesStackBack"]},
+        {"repo": "portal_das_entidades_front", "kind": "front", "match": ["PortalDasEntidadesStackFront"]}
+      ]
+    },
+    {
+      "project_id": "portal_interno",
+      "name": "Portal Interno",
+      "components": [
+        {"repo": "port_mss_action", "kind": "back", "match": ["PortalInternoActionStack", "portal-interno-"]},
+        {"repo": "portal_interno_front", "kind": "front", "match": ["PortalInternoStackFront"]}
+      ]
+    },
+    {
+      "project_id": "portfolio",
+      "name": "Portfolio",
+      "components": [
+        {"repo": "portfolio_api", "kind": "back", "match": ["PortfolioStackBack"]},
+        {"repo": "portfolio_front", "kind": "front", "match": ["PortfolioStackFront"]}
+      ]
+    },
+    {
+      "project_id": "epep",
+      "name": "EPEP",
+      "components": [
+        {"repo": "epep_api", "kind": "back", "match": ["EpepStackBack"]}
+      ]
+    },
+    {
+      "project_id": "mauafood",
+      "name": "Mauá Food",
+      "components": [
+        {"repo": "mf_mss_product", "kind": "back", "match": ["MauafoodProductStack"]}
+      ]
+    },
+    {
+      "project_id": "dev_auth",
+      "name": "Dev Auth",
+      "components": [
+        {"repo": "dev_auth_system", "kind": "back", "match": ["DevAuthSystem"]}
+      ]
+    },
+    {
+      "project_id": "battlesnake",
+      "name": "Battlesnake",
+      "components": [
+        {"repo": "battlesnake_soller", "kind": "back", "match": ["BattlesnakeSollerStack"]}
+      ]
+    },
+    {
+      "project_id": "logs_viewer",
+      "name": "Logs Viewer",
+      "components": [
+        {"repo": "logs_viewer_api", "kind": "back", "match": ["LogsViewerStackApi"]},
+        {"repo": "logs_viewer_front", "kind": "front", "match": ["LogsViewerStackFront"]}
+      ]
+    }
+  ]
+}
